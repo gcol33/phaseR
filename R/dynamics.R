@@ -29,7 +29,7 @@ dynamics <- function(phase, formula, family = gaussian()) {
   }
 
   # Check for delta/difference terms (forbidden)
-  formula_text <- deparse(formula)
+  formula_text <- paste(deparse(formula), collapse = " ")
   if (grepl("diff\\(|Diff\\(|delta|Delta|\\s-\\s", formula_text)) {
     stop("Dynamics formula cannot contain difference/delta terms. ",
          "phaseR models outcomes, not changes.", call. = FALSE)

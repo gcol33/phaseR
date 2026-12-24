@@ -336,7 +336,7 @@ parse_prior_specs <- function(dots) {
 
     # Evaluate RHS to get prior_spec object
     prior_obj <- tryCatch(
-      eval(rhs, envir = parent.frame(3)),
+      eval(rhs, envir = environment(spec)),
       error = function(e) {
         stop("Error evaluating prior for '", lhs, "': ", e$message,
              call. = FALSE)

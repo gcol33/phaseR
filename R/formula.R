@@ -63,6 +63,12 @@ parse_formula_re <- function(formula) {
   for (i in seq_along(re_terms_str)) {
     term_str <- re_terms_str[i]
     parsed <- parse_re_term(term_str)
+    if (parsed$group %in% group_names) {
+      stop(sprintf(paste0("Several random-effect terms share the grouping ",
+                          "factor '%s'. Combine them into one term, e.g. ",
+                          "(1 + x || %s) for uncorrelated effects."),
+                   parsed$group, parsed$group), call. = FALSE)
+    }
     group_names <- c(group_names, parsed$group)
     parsed$term_idx <- i
     re_terms[[parsed$group]] <- parsed

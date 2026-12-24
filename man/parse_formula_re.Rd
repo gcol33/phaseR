@@ -12,7 +12,8 @@ parse_formula_re(formula)
 \value{
 A list with:
 \itemize{
-\item \code{fixed_formula}: Formula without RE terms
+\item \code{fixed_formula}: Formula without RE terms, in the environment of
+\code{formula}
 \item \code{has_re}: Logical, TRUE if any RE terms found
 \item \code{re_terms}: List of RE specifications (one per term)
 \item \code{n_re_terms}: Number of RE terms
@@ -23,7 +24,7 @@ A list with:
 }
 }
 \description{
-Parses formulas with random intercept and/or slope terms.
+Reads the random-effect terms from the parse tree of the formula.
 Supports:
 \itemize{
 \item \code{y ~ x + (1|site)} - random intercept
@@ -31,6 +32,12 @@ Supports:
 \item \code{y ~ x + (1 + x||site)} - uncorrelated random intercept and slope
 \item \code{y ~ x + (0 + x|site)} or \code{(x|site)} - random slope only
 \item \code{y ~ x + (1|site/plot)} - nested random effects (expands to (1|site) + (1|site:plot))
+\item \code{y ~ x + (1|site:plot)} - one effect per combination of the two factors
 }
+}
+\details{
+A term is a \code{|} or \code{||} call that is itself a term of the formula, in
+parentheses or not; a \code{|} inside a function call, as in \code{I(a | b)}, is
+the logical operator.
 }
 \keyword{internal}

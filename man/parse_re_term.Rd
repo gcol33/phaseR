@@ -2,17 +2,22 @@
 % Please edit documentation in R/formula.R
 \name{parse_re_term}
 \alias{parse_re_term}
-\title{Parse a single RE term string}
+\title{Parse a random-effect term}
 \usage{
-parse_re_term(term_str)
+parse_re_term(bar)
 }
 \arguments{
-\item{term_str}{String like "(1 + x | group)" or "(1 + x || group)"}
+\item{bar}{A call \code{effects | group} or \code{effects || group}. \code{effects} is a
+sum of \code{1} (intercept), \code{0} or \code{- 1} (no intercept) and variables
+(slopes); without a \code{1} there is no intercept. \code{group} is a variable,
+an interaction \code{a:b}, or a nesting \code{a/b}, which stands for the two
+groupings \code{a} and \code{a:b}.}
 }
 \value{
-List with group, type, vars, correlated
+List with one specification per grouping: \code{group}, \code{type},
+\code{has_intercept}, \code{slope_vars}, \code{correlated} and \code{n_coefs}
 }
 \description{
-Parse a single RE term string
+Parse a random-effect term
 }
 \keyword{internal}

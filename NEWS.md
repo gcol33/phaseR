@@ -1,5 +1,15 @@
 # phaseR (development version)
 
+* Formulas are read from their parse tree. `dynamics()` accepts
+  `y ~ x - 1`, covariates whose name contains "delta" and `I(a - b)`, which
+  it refused as difference terms; it still refuses `diff()` and a response
+  that is a difference or is named after one. Random-effect terms are found
+  in formulas of any length, a logical `|` inside a function call is no
+  longer read as one, `(1 | site:plot)` builds the interaction grouping, a
+  term that is not a sum of `1`, `0` and variables is refused with the
+  reason, and the fixed-effects formula keeps the environment it was
+  written in.
+
 * `fit_phaseR(cores = )` runs chains in parallel on Windows, where it
   stopped with "'mc.cores' > 1 is not supported on Windows": the chains run
   on a socket cluster there and in forked processes elsewhere. The draws are

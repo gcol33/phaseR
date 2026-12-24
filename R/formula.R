@@ -1,17 +1,23 @@
 #' Parse formula for random effects
 #'
-#' Parses formulas with random intercept and/or slope terms.
+#' Reads the random-effect terms from the parse tree of the formula.
 #' Supports:
 #' - `y ~ x + (1|site)` - random intercept
 #' - `y ~ x + (1 + x|site)` - correlated random intercept and slope
 #' - `y ~ x + (1 + x||site)` - uncorrelated random intercept and slope
 #' - `y ~ x + (0 + x|site)` or `(x|site)` - random slope only
 #' - `y ~ x + (1|site/plot)` - nested random effects (expands to (1|site) + (1|site:plot))
+#' - `y ~ x + (1|site:plot)` - one effect per combination of the two factors
+#'
+#' A term is a `|` or `||` call that is itself a term of the formula, in
+#' parentheses or not; a `|` inside a function call, as in `I(a | b)`, is
+#' the logical operator.
 #'
 #' @param formula A formula potentially containing random effect terms
 #'
 #' @return A list with:
-#'   - `fixed_formula`: Formula without RE terms
+#'   - `fixed_formula`: Formula without RE terms, in the environment of
+#'     `formula`
 #'   - `has_re`: Logical, TRUE if any RE terms found
 #'   - `re_terms`: List of RE specifications (one per term)
 #'   - `n_re_terms`: Number of RE terms
@@ -24,22 +30,10 @@
 #'
 parse_formula_re <- function(formula) {
 
-  formula_str <- deparse(formula, width.cutoff = 500)
+  rhs <- length(formula)
+  bars <- find_re_bars(formula[[rhs]])
 
-  # First, expand any nested RE terms: (1|a/b) -> (1|a) + (1|a:b)
-  nested_result <- expand_nested_re(formula_str)
-  formula_str <- nested_result$formula_str
-  has_nested <- nested_result$has_nested
-  nested_interactions <- nested_result$interactions
-
-  # Pattern for RE terms: (... | group) or (... || group)
-  # Captures: full match, content before bar, bar type (| or ||), group name
-  # Group name can include colons for interaction terms like site:plot
-  re_pattern <- "\\(\\s*([^|]+?)\\s*(\\|\\|?)\\s*([a-zA-Z_][a-zA-Z0-9_.:]*(?::[a-zA-Z_][a-zA-Z0-9_.]*)*)\\s*\\)"
-  re_matches <- gregexpr(re_pattern, formula_str, perl = TRUE)
-
-  if (re_matches[[1]][1] == -1) {
-    # No random effects
+  if (length(bars) == 0) {
     return(list(
       fixed_formula = formula,
       has_re = FALSE,
@@ -52,205 +46,203 @@ parse_formula_re <- function(formula) {
     ))
   }
 
-  # Extract all RE term strings
-  re_terms_str <- regmatches(formula_str, re_matches)[[1]]
-
-  # Parse each RE term
-  re_terms <- list()
-  group_names <- character(0)
-  has_slopes <- FALSE
-
-  for (i in seq_along(re_terms_str)) {
-    term_str <- re_terms_str[i]
-    parsed <- parse_re_term(term_str)
-    if (parsed$group %in% group_names) {
-      stop(sprintf(paste0("Several random-effect terms share the grouping ",
-                          "factor '%s'. Combine them into one term, e.g. ",
-                          "(1 + x || %s) for uncorrelated effects."),
-                   parsed$group, parsed$group), call. = FALSE)
-    }
-    group_names <- c(group_names, parsed$group)
-    parsed$term_idx <- i
-    re_terms[[parsed$group]] <- parsed
-    if (parsed$type != "intercept") {
-      has_slopes <- TRUE
-    }
+  parsed <- unlist(lapply(bars, parse_re_term), recursive = FALSE)
+  group_names <- vapply(parsed, function(term) term$group, character(1))
+  repeated <- group_names[duplicated(group_names)]
+  if (length(repeated) > 0) {
+    stop(sprintf(paste0("Several random-effect terms share the grouping ",
+                        "factor '%s'. Combine them into one term, e.g. ",
+                        "(1 + x || %s) for uncorrelated effects."),
+                 repeated[1], repeated[1]), call. = FALSE)
   }
+  re_terms <- lapply(seq_along(parsed), function(i) {
+    c(parsed[[i]], list(term_idx = i))
+  })
+  names(re_terms) <- group_names
 
-  # Remove RE terms from formula to get fixed-effects formula
-  fixed_str <- gsub("\\+?\\s*\\([^)]*\\|\\|?[^)]+\\)", "", formula_str)
-  fixed_str <- gsub("~\\s*\\+", "~", fixed_str)  # Clean up leading +
-  fixed_str <- trimws(fixed_str)
-
-  if (fixed_str == "~" || fixed_str == "") {
-    fixed_str <- "~ 1"
-  }
-
-
-  # Handle two-sided formulas
-  if (grepl("^[^~]+~", fixed_str)) {
-    # Has response - make sure it's preserved
-    parts <- strsplit(fixed_str, "~")[[1]]
-    if (length(parts) == 2 && trimws(parts[2]) == "") {
-      fixed_str <- paste0(trimws(parts[1]), " ~ 1")
-    }
-  }
+  fixed <- drop_re_bars(formula[[rhs]])
+  fixed_formula <- formula
+  fixed_formula[[rhs]] <- if (is.null(fixed)) 1 else fixed
 
   list(
-    fixed_formula = as.formula(fixed_str),
+    fixed_formula = fixed_formula,
     has_re = TRUE,
     re_terms = re_terms,
     n_re_terms = length(re_terms),
-    re_groups = unique(group_names),
-    has_slopes = has_slopes,
-    has_nested = has_nested,
-    nested_interactions = nested_interactions
+    re_groups = group_names,
+    has_slopes = any(vapply(re_terms, function(term) term$type != "intercept",
+                            logical(1))),
+    has_nested = length(parsed) > length(bars),
+    nested_interactions = unique(grep(":", group_names, fixed = TRUE,
+                                      value = TRUE))
   )
 }
 
 
-#' Expand nested RE syntax
+#' Whether an expression is a call to one of the named functions
 #'
-#' Expands `(1|a/b)` to `(1|a) + (1|a:b)` and `(1|a/b/c)` to
-#' `(1|a) + (1|a:b) + (1|a:b:c)`.
-#'
-#' @param formula_str Formula string
-#' @return List with expanded formula_str, has_nested flag, and interactions
+#' @param expr A language object
+#' @param names Character vector of function names
+#' @return `TRUE` or `FALSE`
 #' @keywords internal
-#'
-expand_nested_re <- function(formula_str) {
-
-  # Pattern for nested RE: (content | group1/group2/...)
-  # The group part contains forward slashes
-  nested_pattern <- "\\(\\s*([^|]+?)\\s*\\|\\s*([a-zA-Z_][a-zA-Z0-9_.]*(?:/[a-zA-Z_][a-zA-Z0-9_.]*)*)\\s*\\)"
-
-  matches <- gregexpr(nested_pattern, formula_str, perl = TRUE)
-
-  if (matches[[1]][1] == -1) {
-    return(list(
-      formula_str = formula_str,
-      has_nested = FALSE,
-      interactions = character(0)
-    ))
-  }
-
-  # Extract matched terms
-  matched_terms <- regmatches(formula_str, matches)[[1]]
-  interactions <- character(0)
-  has_nested <- FALSE
-
-  for (term in matched_terms) {
-    # Parse the term
-    match <- regmatches(term, regexec(nested_pattern, term, perl = TRUE))[[1]]
-    content <- match[2]  # e.g., "1" or "1 + x"
-    groups <- match[3]   # e.g., "site/plot" or "site/plot/subplot"
-
-    # Check if there's actually nesting (contains /)
-    if (!grepl("/", groups)) {
-      next
-    }
-
-    has_nested <- TRUE
-
-    # Split groups
-    group_parts <- strsplit(groups, "/")[[1]]
-
-    # Build expanded terms
-    expanded_terms <- character(0)
-    cumulative_group <- ""
-
-    for (i in seq_along(group_parts)) {
-      if (i == 1) {
-        cumulative_group <- group_parts[i]
-      } else {
-        cumulative_group <- paste(cumulative_group, group_parts[i], sep = ":")
-        interactions <- c(interactions, cumulative_group)
-      }
-      expanded_terms <- c(expanded_terms, sprintf("(%s|%s)", content, cumulative_group))
-    }
-
-    # Replace the nested term with expanded terms
-    replacement <- paste(expanded_terms, collapse = " + ")
-    formula_str <- sub(term, replacement, formula_str, fixed = TRUE)
-  }
-
-  list(
-    formula_str = formula_str,
-    has_nested = has_nested,
-    interactions = unique(interactions)
-  )
+is_call_to <- function(expr, names) {
+  is.call(expr) && is.name(expr[[1]]) && as.character(expr[[1]]) %in% names
 }
 
 
-#' Parse a single RE term string
+#' Text of an expression
 #'
-#' @param term_str String like "(1 + x | group)" or "(1 + x || group)"
-#' @return List with group, type, vars, correlated
+#' @param expr A language object
+#' @return A single string
+#' @keywords internal
+expr_label <- function(expr) {
+  paste(deparse(expr, width.cutoff = 500L), collapse = " ")
+}
+
+
+#' Random-effect terms of a formula's right-hand side
+#'
+#' Walks the sums, differences and parentheses of the expression and
+#' collects its `|` and `||` calls.
+#'
+#' @param expr Right-hand side of a formula
+#' @return List of `|` and `||` calls, in the order of the formula
+#' @keywords internal
+find_re_bars <- function(expr) {
+  if (is_call_to(expr, c("|", "||"))) return(list(expr))
+  if (is_call_to(expr, c("+", "-", "("))) {
+    return(unlist(lapply(as.list(expr)[-1], find_re_bars), recursive = FALSE))
+  }
+  list()
+}
+
+
+#' Remove the random-effect terms from a formula's right-hand side
+#'
+#' @param expr Right-hand side of a formula
+#' @return The expression without its `|` and `||` terms, or `NULL` if
+#'   nothing else is left
+#' @keywords internal
+drop_re_bars <- function(expr) {
+  if (is_call_to(expr, c("|", "||"))) return(NULL)
+  if (is_call_to(expr, "(")) {
+    inner <- drop_re_bars(expr[[2]])
+    return(if (is.null(inner)) NULL else call("(", inner))
+  }
+  if (!is_call_to(expr, c("+", "-"))) return(expr)
+
+  args <- lapply(as.list(expr)[-1], drop_re_bars)
+  kept <- !vapply(args, is.null, logical(1))
+  if (!any(kept)) return(NULL)
+  if (all(kept)) return(as.call(c(expr[[1]], args)))
+  # One side of a sum or difference was a random-effect term: the other
+  # side stays, negated if it was being subtracted
+  if (length(args) == 2L && kept[2] && is_call_to(expr, "-")) {
+    return(call("-", args[[2]]))
+  }
+  args[[which(kept)]]
+}
+
+
+#' Parse a random-effect term
+#'
+#' @param bar A call `effects | group` or `effects || group`. `effects` is a
+#'   sum of `1` (intercept), `0` or `- 1` (no intercept) and variables
+#'   (slopes); without a `1` there is no intercept. `group` is a variable,
+#'   an interaction `a:b`, or a nesting `a/b`, which stands for the two
+#'   groupings `a` and `a:b`.
+#' @return List with one specification per grouping: `group`, `type`,
+#'   `has_intercept`, `slope_vars`, `correlated` and `n_coefs`
 #' @keywords internal
 #'
-parse_re_term <- function(term_str) {
+parse_re_term <- function(bar) {
 
-  # Extract parts: content | group or content || group
-  # Group name can include colons for interaction terms like site:plot
-  pattern <- "\\(\\s*(.+?)\\s*(\\|\\|?)\\s*([a-zA-Z_][a-zA-Z0-9_.:]*(?::[a-zA-Z_][a-zA-Z0-9_.]*)*)\\s*\\)"
-  match <- regmatches(term_str, regexec(pattern, term_str, perl = TRUE))[[1]]
-
-  if (length(match) < 4) {
-    stop("Invalid random effect term: ", term_str, call. = FALSE)
+  invalid <- function(reason) {
+    stop("Invalid random effect term (", expr_label(bar), "): ", reason,
+         call. = FALSE)
   }
-
-  content <- trimws(match[2])
-  bar_type <- match[3]
-  group <- match[4]
-
-  correlated <- (bar_type == "|")
-
-  # Parse content to extract variables
-  # Possible forms:
-  # "1" -> intercept only
-
-  # "1 + x" or "1 + x + z" -> intercept + slopes
-  # "0 + x" or "x" -> slope only (no intercept)
-
-  # Split on + and clean up
-  parts <- strsplit(content, "\\+")[[1]]
-  parts <- trimws(parts)
-  parts <- parts[parts != ""]
 
   has_intercept <- FALSE
+  no_intercept <- FALSE
   slope_vars <- character(0)
-
-  for (p in parts) {
-    if (p == "1") {
-      has_intercept <- TRUE
-    } else if (p == "0") {
-      # Explicit no intercept
-      has_intercept <- FALSE
+  read_effects <- function(expr, negated = FALSE) {
+    if (is_call_to(expr, "(")) return(read_effects(expr[[2]], negated))
+    if (is_call_to(expr, "+") && length(expr) == 3L) {
+      read_effects(expr[[2]], negated)
+      return(read_effects(expr[[3]], negated))
+    }
+    if (is_call_to(expr, "-")) {
+      if (length(expr) == 3L) read_effects(expr[[2]], negated)
+      return(read_effects(expr[[length(expr)]], !negated))
+    }
+    if (is.numeric(expr) && expr %in% c(0, 1)) {
+      if (xor(expr == 1, negated)) {
+        has_intercept <<- TRUE
+      } else {
+        no_intercept <<- TRUE
+      }
+    } else if (is.name(expr) && !negated) {
+      slope_vars <<- c(slope_vars, as.character(expr))
     } else {
-      # It's a variable name
-      slope_vars <- c(slope_vars, p)
+      invalid(paste0("the effects are 1, 0 and variables of the data, not `",
+                     expr_label(expr), "`"))
     }
   }
+  read_effects(bar[[2]])
+  has_intercept <- has_intercept && !no_intercept
+  slope_vars <- unique(slope_vars)
 
-  # Determine type
-  if (has_intercept && length(slope_vars) == 0) {
-    type <- "intercept"
-  } else if (has_intercept && length(slope_vars) > 0) {
-    type <- "intercept_slope"
-  } else if (!has_intercept && length(slope_vars) > 0) {
-    type <- "slope"
+  type <- if (has_intercept && length(slope_vars) == 0) {
+    "intercept"
+  } else if (has_intercept) {
+    "intercept_slope"
+  } else if (length(slope_vars) > 0) {
+    "slope"
   } else {
-    stop("Invalid random effect specification: ", term_str, call. = FALSE)
+    invalid("it has neither an intercept nor a slope")
   }
 
-  list(
-    group = group,
-    type = type,
-    has_intercept = has_intercept,
-    slope_vars = slope_vars,
-    correlated = correlated,
-    n_coefs = as.integer(has_intercept) + length(slope_vars)
-  )
+  lapply(re_group_names(bar[[3]], invalid), function(group) {
+    list(
+      group = group,
+      type = type,
+      has_intercept = has_intercept,
+      slope_vars = slope_vars,
+      correlated = is_call_to(bar, "|"),
+      n_coefs = as.integer(has_intercept) + length(slope_vars)
+    )
+  })
+}
+
+
+#' Grouping factors of a random-effect term
+#'
+#' @param group Right-hand side of a random-effect term: a variable, an
+#'   interaction `a:b`, or a nesting `a/b/...`
+#' @param invalid Function that stops with a reason
+#' @return Character vector of grouping names: the variables of an
+#'   interaction joined by ":", and for `a/b/c` the cumulative interactions
+#'   `a`, `a:b` and `a:b:c`
+#' @keywords internal
+re_group_names <- function(group, invalid) {
+  if (is_call_to(group, "(")) return(re_group_names(group[[2]], invalid))
+  if (is_call_to(group, "/") && length(group) == 3L) {
+    outer <- re_group_names(group[[2]], invalid)
+    inner <- re_group_names(group[[3]], invalid)
+    if (length(inner) != 1L) {
+      invalid("nest groupings from the left, as in a/b/c")
+    }
+    return(c(outer, paste(outer[length(outer)], inner, sep = ":")))
+  }
+  if (is_call_to(group, ":") && length(group) == 3L) {
+    parts <- c(re_group_names(group[[2]], invalid),
+               re_group_names(group[[3]], invalid))
+    if (length(parts) != 2L) invalid("`/` cannot follow `:` in a grouping")
+    return(paste(parts, collapse = ":"))
+  }
+  if (is.name(group)) return(as.character(group))
+  invalid(paste0("the grouping is a variable, a:b or a/b, not `",
+                 expr_label(group), "`"))
 }
 
 

@@ -1,47 +1,49 @@
 # Tests for nested random effects (v1.0.3)
 
-test_that("expand_nested_re expands simple nesting", {
-  formula_str <- "y ~ x + (1|site/plot)"
-  result <- expand_nested_re(formula_str)
+test_that("a nested grouping expands to the cumulative interactions", {
+  result <- parse_formula_re(y ~ x + (1|site/plot))
 
   expect_true(result$has_nested)
-  expect_equal(result$interactions, "site:plot")
-  expect_true(grepl("(1|site)", result$formula_str, fixed = TRUE))
-  expect_true(grepl("(1|site:plot)", result$formula_str, fixed = TRUE))
+  expect_equal(result$nested_interactions, "site:plot")
+  expect_equal(result$re_groups, c("site", "site:plot"))
 })
 
 
-test_that("expand_nested_re expands three-level nesting", {
-  formula_str <- "y ~ x + (1|site/plot/subplot)"
-  result <- expand_nested_re(formula_str)
+test_that("three-level nesting expands to three groupings", {
+  result <- parse_formula_re(y ~ x + (1|site/plot/subplot))
 
   expect_true(result$has_nested)
-  expect_equal(sort(result$interactions), c("site:plot", "site:plot:subplot"))
-  expect_true(grepl("(1|site)", result$formula_str, fixed = TRUE))
-  expect_true(grepl("(1|site:plot)", result$formula_str, fixed = TRUE))
-  expect_true(grepl("(1|site:plot:subplot)", result$formula_str, fixed = TRUE))
+  expect_equal(result$nested_interactions, c("site:plot", "site:plot:subplot"))
+  expect_equal(result$re_groups, c("site", "site:plot", "site:plot:subplot"))
 })
 
 
-test_that("expand_nested_re handles non-nested terms unchanged", {
-  formula_str <- "y ~ x + (1|site)"
-  result <- expand_nested_re(formula_str)
+test_that("terms without nesting are not expanded", {
+  result <- parse_formula_re(y ~ x + (1|site))
 
   expect_false(result$has_nested)
-  expect_length(result$interactions, 0)
-  expect_equal(result$formula_str, formula_str)
+  expect_length(result$nested_interactions, 0)
+  expect_equal(result$re_groups, "site")
 })
 
 
-test_that("expand_nested_re handles mixed nested and non-nested", {
-  formula_str <- "y ~ x + (1|year) + (1|site/plot)"
-  result <- expand_nested_re(formula_str)
+test_that("nested and plain terms keep the order of the formula", {
+  result <- parse_formula_re(y ~ x + (1|year) + (1|site/plot))
 
   expect_true(result$has_nested)
-  expect_equal(result$interactions, "site:plot")
-  expect_true(grepl("(1|year)", result$formula_str, fixed = TRUE))
-  expect_true(grepl("(1|site)", result$formula_str, fixed = TRUE))
-  expect_true(grepl("(1|site:plot)", result$formula_str, fixed = TRUE))
+  expect_equal(result$nested_interactions, "site:plot")
+  expect_equal(result$re_groups, c("year", "site", "site:plot"))
+})
+
+
+test_that("a nested term carries its effects to every grouping", {
+  result <- parse_formula_re(y ~ x + (1 + x || site/plot))
+
+  for (term in result$re_terms) {
+    expect_equal(term$type, "intercept_slope")
+    expect_equal(term$slope_vars, "x")
+    expect_false(term$correlated)
+  }
 })
 
 

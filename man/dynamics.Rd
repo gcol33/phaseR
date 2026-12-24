@@ -10,16 +10,22 @@ dynamics(phase, formula, family = gaussian())
 \item{phase}{Character name of the phase}
 
 \item{formula}{A two-sided formula specifying the outcome model
-(e.g., \code{y ~ x1 + x2}).}
+(e.g., \code{y ~ x1 + x2}). All phases of a model share the response. For
+binomial counts with several trials per observation the response is
+\code{cbind(successes, failures)}, as in \code{\link[stats:glm]{stats::glm()}}.}
 
 \item{family}{A family object (e.g., \code{gaussian()}, \code{poisson()}).
-Default is \code{gaussian()}.}
+Default is \code{gaussian()}. \code{poisson()} needs non-negative whole numbers,
+\code{binomial()} a 0/1 response or \code{cbind(successes, failures)}.}
 }
 \value{
 A \code{phase_dynamics} object
 }
 \description{
-Specify phase-specific dynamics
+The response is the outcome itself, never its change: a formula is refused
+if it calls \code{diff()} or \code{Diff()}, or if its response is a difference
+(\code{y - y_before ~ x}) or uses a variable whose name contains "delta".
+Covariates are free of these limits (\code{y ~ x - 1}, \code{y ~ delta_t}).
 }
 \examples{
 # Gaussian outcome
@@ -27,5 +33,9 @@ dynamics("active", y ~ treatment + time)
 
 # Poisson outcome
 dynamics("infected", cases ~ age + region, family = poisson())
+
+# Binomial outcome with several trials per observation
+dynamics("infected", cbind(positive, tested - positive) ~ age,
+         family = binomial())
 
 }

@@ -6,8 +6,12 @@ print.phase_fit <- function(x, ...) {
   cat(sprintf("  Units: %d\n", x$n_units))
   cat(sprintf("  Time points: %d\n", x$n_times))
   cat(sprintf("  Backend: %s\n", x$backend))
-  cat(sprintf("  Chains: %d, Iterations: %d (warmup: %d)\n",
-              x$n_chains, x$n_iter, x$n_warmup))
+  if (x$backend == "hmc") {
+    cat(sprintf("  Chains: %d, Iterations: %d (warmup: %d)\n",
+                x$n_chains, x$n_iter, x$n_warmup))
+  } else {
+    cat(sprintf("  Draws: %d\n", nrow(x$draws)))
+  }
 
   if (x$backend == "hmc" && !is.null(x$diagnostics)) {
     cat(sprintf("  Divergences: %d\n", x$diagnostics$n_divergent))
@@ -45,7 +49,7 @@ summary.phase_fit <- function(object, prob = 0.95, ...) {
   rownames(summaries) <- param_names
 
   # Add Rhat and ESS if multiple chains
-  if (object$n_chains > 1) {
+  if (length(unique(object$chain_id)) > 1) {
     summaries <- cbind(summaries,
                        Rhat = compute_rhat(draws, object$chain_id),
                        ESS = compute_ess(draws, object$chain_id))

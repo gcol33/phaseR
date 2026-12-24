@@ -325,8 +325,8 @@ psis_smooth <- function(log_ratios) {
     # Replace tail values with expected order statistics from fitted Pareto
     smoothed_tail <- smooth_pareto_tail(exceedances, k, m)
 
-    # Put back on log scale
-    sorted_log[1:m] <- log(smoothed_tail + exp(threshold))
+    # Put back on log scale, no larger than the largest raw ratio (0 here)
+    sorted_log[1:m] <- pmin(log(smoothed_tail + exp(threshold)), 0)
   }
 
   # Restore original order
@@ -360,17 +360,15 @@ estimate_pareto_k <- function(x) {
   # Sort in ascending order
   x_sorted <- sort(x)
 
-  # Probability-weighted moments estimator
-  # Following Zhang & Stephens (2009) approach
+  # Probability-weighted moments estimator (Hosking and Wallis 1987):
+  # with a0 = E[X] and a1 = E[X (1 - F(X))], k = 2 - a0 / (a0 - 2 a1)
   m1 <- mean(x)
-
-  # Weighted mean with probability weights
   probs <- (seq_len(n) - 0.5) / n
-  m2 <- sum(x_sorted * probs) / n
+  m2 <- mean(x_sorted * (1 - probs))
 
   # Shape estimate
-  if (m1 > 0 && m2 > 0) {
-    k <- m1 / (m1 - 2 * m2)
+  if (m1 > 0 && m2 > 0 && m1 > 2 * m2) {
+    k <- 2 - m1 / (m1 - 2 * m2)
     # Constrain to reasonable range
     k <- min(max(k, -0.5), 1.5)
   } else {
@@ -397,7 +395,7 @@ smooth_pareto_tail <- function(x, k, m) {
   n <- length(x)
 
   # Scale parameter estimate
-  sigma <- mean(x) * (1 + k)
+  sigma <- mean(x) * (1 - k)
 
   if (sigma <= 0 || !is.finite(sigma)) {
     return(x)  # Return original if estimation fails

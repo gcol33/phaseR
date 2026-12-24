@@ -32,8 +32,8 @@ validate_model_data <- function(model, data) {
   obs_per_unit <- table(data$id)
   if (any(obs_per_unit < 2)) {
     bad_units <- names(obs_per_unit)[obs_per_unit < 2]
-    stop(sprintf("Units with fewer than 2 observations: %s. ",
-                 "Phase models require at least 2 time points per unit.",
+    stop(sprintf(paste0("Units with fewer than 2 observations: %s. ",
+                        "Phase models require at least 2 time points per unit."),
                  paste(head(bad_units, 5), collapse = ", ")), call. = FALSE)
   }
 
@@ -49,9 +49,20 @@ validate_model_data <- function(model, data) {
   response_var <- model$dynamics[[1]]$response
   if (any(is.na(data[[response_var]]))) {
     n_na <- sum(is.na(data[[response_var]]))
-    stop(sprintf("Response variable '%s' contains %d NA values. ",
-                 "Remove or impute before fitting.",
+    stop(sprintf(paste0("Response variable '%s' contains %d NA values. ",
+                        "Remove or impute before fitting."),
                  response_var, n_na), call. = FALSE)
+  }
+
+  # The binomial family models one trial per observation
+  y <- data[[response_var]]
+  for (dyn in model$dynamics) {
+    if (identical(dyn$family$family, "binomial") && !all(y %in% c(0, 1))) {
+      stop(sprintf(paste0("Dynamics of phase '%s' use the binomial family, ",
+                          "which models one trial per observation: response ",
+                          "variable '%s' must be 0 or 1."),
+                   dyn$phase, response_var), call. = FALSE)
+    }
   }
 
   # Check transition covariates exist
@@ -105,8 +116,8 @@ validate_model_data <- function(model, data) {
     tr_vars <- all.vars(tr$formula)
     overlap <- intersect(response_vars, tr_vars)
     if (length(overlap) > 0) {
-      warning(sprintf("Response variable '%s' appears in transition formula. ",
-                      "This may indicate outcome-dependent phase definition.",
+      warning(sprintf(paste0("Response variable '%s' appears in transition formula. ",
+                             "This may indicate outcome-dependent phase definition."),
                       overlap[1]), call. = FALSE)
     }
   }

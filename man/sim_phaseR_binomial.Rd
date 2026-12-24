@@ -30,7 +30,9 @@ sim_phaseR_binomial(
 \item{seed}{Random seed}
 }
 \value{
-A data frame suitable for \code{fit_phaseR()} with \code{family = binomial()}
+A data frame with the number of successes \code{y} out of \code{n_trials}.
+\code{fit_phaseR()} with \code{family = binomial()} models one trial per
+observation, so it fits data simulated with \code{n_trials = 1}.
 }
 \description{
 Simulate Binomial data from a phase model

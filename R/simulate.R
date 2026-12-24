@@ -38,7 +38,7 @@ sim_phaseR <- function(n_units = 100,
     phase[1] <- 0
     y[1] <- beta_0[1] + beta_0[2] * x[1] + rnorm(1, 0, sigma_0)
 
-    for (t in 2:n_times) {
+    for (t in seq_len(n_times)[-1]) {
       if (phase[t - 1] == 0) {
         # Transition probability
         p_trans <- plogis(beta_trans[1] + beta_trans[2] * x[t])
@@ -124,7 +124,7 @@ sim_phaseR_k <- function(n_units = 100,
     mu_1 <- sum(beta_dyn[[1]] * c(1, x[1])[seq_along(beta_dyn[[1]])])
     y[1] <- mu_1 + rnorm(1, 0, sigma[1])
 
-    for (t in 2:n_times) {
+    for (t in seq_len(n_times)[-1]) {
       current_phase <- phase[t - 1]
 
       # Check for transition (if not in absorbing state)
@@ -205,7 +205,7 @@ sim_phaseR_poisson <- function(n_units = 100,
     lambda_0 <- exp(beta_0[1] + beta_0[2] * x[1])
     y[1] <- rpois(1, lambda_0)
 
-    for (t in 2:n_times) {
+    for (t in seq_len(n_times)[-1]) {
       if (phase[t - 1] == 0) {
         p_trans <- plogis(beta_trans[1] + beta_trans[2] * x[t])
         phase[t] <- rbinom(1, 1, p_trans)
@@ -245,7 +245,9 @@ sim_phaseR_poisson <- function(n_units = 100,
 #' @param beta_1 Phase 1 dynamics coefficients (logit scale)
 #' @param seed Random seed
 #'
-#' @return A data frame suitable for `fit_phaseR()` with `family = binomial()`
+#' @return A data frame with the number of successes `y` out of `n_trials`.
+#'   `fit_phaseR()` with `family = binomial()` models one trial per
+#'   observation, so it fits data simulated with `n_trials = 1`.
 #' @export
 #'
 #' @examples
@@ -278,7 +280,7 @@ sim_phaseR_binomial <- function(n_units = 100,
     p_0 <- plogis(beta_0[1] + beta_0[2] * x[1])
     y[1] <- rbinom(1, n_trials, p_0)
 
-    for (t in 2:n_times) {
+    for (t in seq_len(n_times)[-1]) {
       if (phase[t - 1] == 0) {
         p_trans <- plogis(beta_trans[1] + beta_trans[2] * x[t])
         phase[t] <- rbinom(1, 1, p_trans)

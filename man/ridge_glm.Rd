@@ -23,7 +23,7 @@ Coefficient vector
 \description{
 Maximises \verb{sum(w * loglik(y | X beta)) - lambda / 2 * sum(beta^2)} by
 Newton steps with step halving, for the Gaussian (identity link), Poisson
-(log link) and binomial (logit link, \code{y} a proportion of one trial)
-families.
+(log link) and binomial (logit link, \code{y} the proportion of successes and
+\code{w} carrying the number of trials) families.
 }
 \keyword{internal}

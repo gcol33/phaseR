@@ -11,8 +11,8 @@
 #' @param stan_data Prepared data list
 #' @return List with `kind = "phase"`, `n_params`, `n_phases`, the outcome
 #'   `y`, the 0-based observation range of each unit (`unit_start`,
-#'   `unit_end`), the outcome family code and number of trials of each phase,
-#'   the 0-based offset of the log residual SDs (`sigma_offset`), the linear
+#'   `unit_end`), the binomial trials of each observation (`n_trials`), the
+#'   outcome family code of each phase, the 0-based offset of the log residual SDs (`sigma_offset`), the linear
 #'   predictors (`transitions`, `dynamics`; each a list with design matrix
 #'   `X`, 0-based coefficient `offset` and random-effect terms `re`) and the
 #'   prior of each parameter class (`prior`, from [prior_to_cpp()])
@@ -71,7 +71,7 @@ posterior_target <- function(stan_data) {
     unit_start = as.integer(stan_data$unit_start),
     unit_end = as.integer(stan_data$unit_end),
     family = as.integer(family),
-    n_trials = rep(1L, k),
+    n_trials = as.integer(stan_data$n_trials),
     sigma_offset = sigma_offset,
     transitions = predictors[seq_len(k - 1L)],
     dynamics = predictors[k - 1L + seq_len(k)],

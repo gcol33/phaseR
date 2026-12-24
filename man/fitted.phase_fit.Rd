@@ -17,5 +17,7 @@ Numeric vector of fitted values, one per row of the data
 \description{
 The posterior mean of the one-step predictive mean of each observation,
 E(y_t | y_0, ..., y_(t-1)): the outcome mean of each phase weighted by
-the probability of the phase given the unit's earlier outcomes.
+the probability of the phase given the unit's earlier outcomes. For a
+\code{cbind(successes, failures)} response the outcome is the proportion of
+successes, as in \code{\link[stats:glm]{stats::glm()}}.
 }

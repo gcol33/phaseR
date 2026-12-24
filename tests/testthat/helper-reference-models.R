@@ -6,6 +6,8 @@ reference_data <- function() {
   dat$z <- sin(dat$id + dat$time)
   dat$count <- rpois(nrow(dat), 3)
   dat$bin <- rbinom(nrow(dat), 1, 0.4)
+  dat$trials <- 1 + (dat$id + dat$time) %% 5
+  dat$successes <- rbinom(nrow(dat), dat$trials, 0.4)
   dat
 }
 
@@ -127,6 +129,11 @@ gradient_cases <- function() {
   cases$binomial_re <- list(
     model = reference_two_phase(~ x, bin ~ x + (1 | site), bin ~ 1,
                                 family_0 = binomial()),
+    prior = prior())
+  cases$binomial_trials_re <- list(
+    model = reference_two_phase(
+      ~ x, cbind(successes, trials - successes) ~ x + (1 | site),
+      cbind(successes, trials - successes) ~ 1, family_0 = binomial()),
     prior = prior())
   cases$k_phase_glm_re <- list(
     model = phase_model(

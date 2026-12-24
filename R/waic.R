@@ -48,8 +48,7 @@ waic <- function(object, ...) {
   }
 
   # Get data
-  y <- object$data[[object$model$dynamics[[1]]$response]]
-  n_obs <- length(y)
+  n_obs <- nrow(object$data)
   n_draws <- nrow(object$draws)
 
   # Compute pointwise log-likelihood for each draw

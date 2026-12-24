@@ -9,7 +9,9 @@
 #' with the transition probability its covariates imply at each later
 #' observation, and draws each outcome from the dynamics of its current
 #' phase (Gaussian, Poisson or binomial, random effects included; levels
-#' the fit has not seen get no effect). The observed outcomes are not used,
+#' the fit has not seen get no effect). For a `cbind(successes, failures)`
+#' response the simulated outcome is the proportion of successes out of the
+#' trials of the row (one trial where `newdata` lacks the response). The observed outcomes are not used,
 #' so changing a covariate in `newdata` changes both who transitions and
 #' the outcome in each phase.
 #'
@@ -78,6 +80,7 @@ simulate_outcomes <- function(s, data) {
   n_draws <- dim(s$mean)[1]
   draw <- seq_len(n_draws)
   K <- dim(s$mean)[3]
+  trials <- pmax(s$n_trials, 1L)
   out <- matrix(NA_real_, n_draws, nrow(data))
   for (rows in split(seq_len(nrow(data)), data$id)) {
     rows <- rows[order(data$time[rows])]
@@ -98,7 +101,7 @@ simulate_outcomes <- function(s, data) {
       g <- family == 1L
       y[g] <- stats::rpois(sum(g), mu[g])
       g <- family == 2L
-      y[g] <- stats::rbinom(sum(g), 1L, mu[g])
+      y[g] <- stats::rbinom(sum(g), trials[t], mu[g]) / trials[t]
       out[, t] <- y
     }
   }

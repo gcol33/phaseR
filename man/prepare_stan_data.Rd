@@ -4,7 +4,7 @@
 \alias{prepare_stan_data}
 \title{Prepare data for C++ likelihood}
 \usage{
-prepare_stan_data(model, data, prior = NULL)
+prepare_stan_data(model, data, prior = NULL, require_response = TRUE)
 }
 \arguments{
 \item{model}{A \code{phase_model}}
@@ -12,9 +12,13 @@ prepare_stan_data(model, data, prior = NULL)
 \item{data}{Data frame}
 
 \item{prior}{Prior specification from \code{\link[=prior]{prior()}}}
+
+\item{require_response}{If \code{FALSE}, data without the response get a
+placeholder outcome (see \code{\link[=model_response]{model_response()}})}
 }
 \value{
-List with the outcome, the unit ranges, the design matrices
+List with the outcome \code{y}, the trials per observation \code{n_trials},
+\code{has_response}, the unit ranges, the design matrices
 (\code{X_trans_list}, \code{X_dyn_list}), the random-effect structures
 (\code{re_trans}, \code{re_dyn}, from \code{\link[=build_multi_re]{build_multi_re()}}), the family code of each
 phase, the parameter count and names, and the prior in C++ form
@@ -24,7 +28,8 @@ Builds the design of a phase model with \code{K} phases: one transition
 linear predictor per consecutive pair of phases (from the \code{transition()}
 between them, intercept-only if there is none) and one dynamics linear
 predictor per phase (from its \code{dynamics()}, an intercept-only Gaussian
-model of the response if there is none). Each may contain random-effect
+model of the response if there is none). The outcome is the shared
+response of the dynamics, from \code{\link[=model_response]{model_response()}}. Each may contain random-effect
 terms, and each phase has its own outcome family.
 }
 \details{

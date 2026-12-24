@@ -245,14 +245,21 @@ sim_phaseR_poisson <- function(n_units = 100,
 #' @param beta_1 Phase 1 dynamics coefficients (logit scale)
 #' @param seed Random seed
 #'
-#' @return A data frame with the number of successes `y` out of `n_trials`.
-#'   `fit_phaseR()` with `family = binomial()` models one trial per
-#'   observation, so it fits data simulated with `n_trials = 1`.
+#' @return A data frame with the number of successes `y` out of `n_trials`,
+#'   for `fit_phaseR()` with `family = binomial()` and the response
+#'   `cbind(y, n_trials - y)` (or `y` itself when `n_trials = 1`).
 #' @export
 #'
 #' @examples
 #' dat <- sim_phaseR_binomial(n_units = 50, n_times = 5, n_trials = 10)
 #' head(dat)
+#'
+#' model <- phase_model(
+#'   phases("inactive", "active"),
+#'   transition("inactive", "active", ~ x),
+#'   dynamics("inactive", cbind(y, n_trials - y) ~ 1, family = binomial()),
+#'   dynamics("active", cbind(y, n_trials - y) ~ x, family = binomial())
+#' )
 #'
 sim_phaseR_binomial <- function(n_units = 100,
                                  n_times = 5,

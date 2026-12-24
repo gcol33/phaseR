@@ -264,7 +264,9 @@ coef.phase_fit <- function(object, ...) {
 #'
 #' The posterior mean of the one-step predictive mean of each observation,
 #' E(y_t | y_0, ..., y_(t-1)): the outcome mean of each phase weighted by
-#' the probability of the phase given the unit's earlier outcomes.
+#' the probability of the phase given the unit's earlier outcomes. For a
+#' `cbind(successes, failures)` response the outcome is the proportion of
+#' successes, as in [stats::glm()].
 #'
 #' @param object A `phase_fit` object
 #' @param ... Additional arguments (unused)
@@ -291,7 +293,7 @@ fitted.phase_fit <- function(object, ...) {
 #' @export
 residuals.phase_fit <- function(object, type = c("response", "pearson"), ...) {
   type <- match.arg(type)
-  y <- object$data[[object$model$dynamics[[1]]$response]]
+  y <- model_response(object$model, object$data)$y
   m <- one_step_moments(object)
   resid <- y - m$mean
   if (type == "pearson") resid <- resid / sqrt(m$var)
@@ -312,7 +314,8 @@ one_step_moments <- function(object) {
     family_var[, , k] <- switch(s$family[k] + 1L,
       s$sigma[, k]^2,
       s$mean[, , k],
-      s$mean[, , k] * (1 - s$mean[, , k])
+      sweep(s$mean[, , k] * (1 - s$mean[, , k]), 2, pmax(s$n_trials, 1L),
+            "/")
     )
   }
   mean_d <- apply(s$predictive * s$mean, c(1, 2), sum)

@@ -1,5 +1,20 @@
 # phaseR (development version)
 
+* Binomial dynamics take several trials per observation: give the response
+  as `cbind(successes, failures)`, as in `glm()`. The default output of
+  `sim_phaseR_binomial()` (10 trials) is fitted with
+  `cbind(y, n_trials - y) ~ ...`. Fitted values, residuals and
+  `posterior_predict()` are then on the scale of the proportion of
+  successes.
+
+* A Poisson response that is not a non-negative whole number is refused;
+  it was truncated to a whole number without a message.
+
+* The phases of a model share one response. A model whose `dynamics()`
+  name different responses is refused; it was fitted to the response of
+  the first `dynamics()`. The response expression is evaluated, so
+  `log(y) ~ x` models `log(y)`; it modelled `y`.
+
 * Formulas are read from their parse tree. `dynamics()` accepts
   `y ~ x - 1`, covariates whose name contains "delta" and `I(a - b)`, which
   it refused as difference terms; it still refuses `diff()` and a response

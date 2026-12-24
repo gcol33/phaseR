@@ -30,9 +30,9 @@ sim_phaseR_binomial(
 \item{seed}{Random seed}
 }
 \value{
-A data frame with the number of successes \code{y} out of \code{n_trials}.
-\code{fit_phaseR()} with \code{family = binomial()} models one trial per
-observation, so it fits data simulated with \code{n_trials = 1}.
+A data frame with the number of successes \code{y} out of \code{n_trials},
+for \code{fit_phaseR()} with \code{family = binomial()} and the response
+\code{cbind(y, n_trials - y)} (or \code{y} itself when \code{n_trials = 1}).
 }
 \description{
 Simulate Binomial data from a phase model
@@ -40,5 +40,12 @@ Simulate Binomial data from a phase model
 \examples{
 dat <- sim_phaseR_binomial(n_units = 50, n_times = 5, n_trials = 10)
 head(dat)
+
+model <- phase_model(
+  phases("inactive", "active"),
+  transition("inactive", "active", ~ x),
+  dynamics("inactive", cbind(y, n_trials - y) ~ 1, family = binomial()),
+  dynamics("active", cbind(y, n_trials - y) ~ x, family = binomial())
+)
 
 }

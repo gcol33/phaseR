@@ -67,13 +67,15 @@ predict.phase_fit <- function(object,
 #'   the outcome is needed only for the outcome-conditional summaries
 #' @param draws Matrix of parameter draws (one row per draw)
 #' @return List of arrays indexed `[draw, row of newdata, phase]`: `mean`
-#'   (the outcome mean of each phase, on the response scale), `marginal`
+#'   (the outcome mean of each phase, on the response scale: for the
+#'   binomial family the probability of success), `marginal`
 #'   (the phase probability given the covariates), `predictive` (given the
 #'   unit's earlier outcomes), `filtered` (given the unit's outcomes up to
 #'   and including the row) and `move` (the probability of moving from each
 #'   phase to the next at the row), plus `sigma` (`[draw, phase]`, the
-#'   residual SDs), `family` (the family code of each phase) and
-#'   `has_response`
+#'   residual SDs), `family` (the family code of each phase), `n_trials`
+#'   (the binomial trials of each row; one where `newdata` lacks the
+#'   response) and `has_response`
 #' @keywords internal
 phase_summaries <- function(fit, newdata, draws) {
   pt <- prediction_target(fit, newdata)
@@ -83,6 +85,7 @@ phase_summaries <- function(fit, newdata, draws) {
   K <- pt$target$n_phases
   out$sigma <- exp(draws[, pt$target$sigma_offset + seq_len(K), drop = FALSE])
   out$family <- pt$target$family
+  out$n_trials <- pt$target$n_trials[rows]
   out$has_response <- pt$has_response
   out
 }
@@ -104,14 +107,13 @@ prediction_target <- function(fit, newdata) {
   if (!all(c("id", "time") %in% names(newdata))) {
     stop("`newdata` needs columns `id` and `time`.", call. = FALSE)
   }
-  response <- model$dynamics[[1]]$response
-  has_response <- response %in% names(newdata)
-  if (!has_response) newdata[[response]] <- 0
-
   target <- posterior_target(prepare_stan_data(model, fit$data, prior()))
-  new <- posterior_target(prepare_stan_data(model, newdata, prior()))
+  new_data <- prepare_stan_data(model, newdata, prior(),
+                                require_response = FALSE)
+  new <- posterior_target(new_data)
 
   target$y <- new$y
+  target$n_trials <- new$n_trials
   target$unit_start <- new$unit_start
   target$unit_end <- new$unit_end
   for (part in c("transitions", "dynamics")) {
@@ -136,7 +138,7 @@ prediction_target <- function(fit, newdata) {
     }
   }
   list(target = target, order = order(newdata$id, newdata$time),
-       has_response = has_response)
+       has_response = new_data$has_response)
 }
 
 

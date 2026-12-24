@@ -81,8 +81,9 @@ start_from_paths <- function(phase, target) {
 
   for (k in seq_len(K)) {
     pred <- target$dynamics[[k]]
-    w <- ifelse(phase == k - 1L, 1, 1e-3)
     family <- family_names[target$family[k] + 1L]
+    w <- ifelse(phase == k - 1L, 1, 1e-3)
+    if (family == "binomial") w <- w * target$n_trials
     beta <- ridge_glm(pred$X, y, w, family)
     theta[pred$offset + seq_along(beta)] <- beta
     log_sigma <- if (family == "gaussian") {
@@ -123,8 +124,8 @@ start_from_paths <- function(phase, target) {
 #'
 #' Maximises `sum(w * loglik(y | X beta)) - lambda / 2 * sum(beta^2)` by
 #' Newton steps with step halving, for the Gaussian (identity link), Poisson
-#' (log link) and binomial (logit link, `y` a proportion of one trial)
-#' families.
+#' (log link) and binomial (logit link, `y` the proportion of successes and
+#' `w` carrying the number of trials) families.
 #'
 #' @param X Design matrix
 #' @param y Outcome

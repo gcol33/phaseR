@@ -37,33 +37,14 @@ validate_model_data <- function(model, data) {
                  paste(head(bad_units, 5), collapse = ", ")), call. = FALSE)
   }
 
-  # Check response variables exist
-  for (dyn in model$dynamics) {
-    if (!dyn$response %in% names(data)) {
-      stop(sprintf("Response variable '%s' not found in data", dyn$response),
-           call. = FALSE)
-    }
-  }
-
-  # Check for NA in response
-  response_var <- model$dynamics[[1]]$response
-  if (any(is.na(data[[response_var]]))) {
-    n_na <- sum(is.na(data[[response_var]]))
+  # The response exists, is complete and fits the family of every phase
+  response <- model_response(model, data)
+  if (anyNA(response$y)) {
     stop(sprintf(paste0("Response variable '%s' contains %d NA values. ",
                         "Remove or impute before fitting."),
-                 response_var, n_na), call. = FALSE)
+                 response$label, sum(is.na(response$y))), call. = FALSE)
   }
-
-  # The binomial family models one trial per observation
-  y <- data[[response_var]]
-  for (dyn in model$dynamics) {
-    if (identical(dyn$family$family, "binomial") && !all(y %in% c(0, 1))) {
-      stop(sprintf(paste0("Dynamics of phase '%s' use the binomial family, ",
-                          "which models one trial per observation: response ",
-                          "variable '%s' must be 0 or 1."),
-                   dyn$phase, response_var), call. = FALSE)
-    }
-  }
+  validate_response_family(model, response)
 
   # Check transition covariates exist
   for (tr in model$transitions) {
@@ -111,7 +92,7 @@ validate_model_data <- function(model, data) {
   }
 
   # Warn if response appears in transition formula
-  response_vars <- unique(vapply(model$dynamics, function(x) x$response, character(1)))
+  response_vars <- model_response_spec(model)$vars
   for (tr in model$transitions) {
     tr_vars <- all.vars(tr$formula)
     overlap <- intersect(response_vars, tr_vars)

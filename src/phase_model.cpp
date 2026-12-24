@@ -98,9 +98,11 @@ PhaseModel::PhaseModel(const Rcpp::List& target)
   n_obs_ = static_cast<int>(y.size());
 
   if (K_ < 2) Rcpp::stop("A phase model needs at least two phases.");
-  if (static_cast<int>(family_.size()) != K_ ||
-      static_cast<int>(n_trials.size()) != K_) {
-    Rcpp::stop("`family` and `n_trials` need one entry per phase.");
+  if (static_cast<int>(family_.size()) != K_) {
+    Rcpp::stop("`family` needs one entry per phase.");
+  }
+  if (static_cast<int>(n_trials.size()) != n_obs_) {
+    Rcpp::stop("`n_trials` needs one entry per observation.");
   }
   if (unit_start_.size() != unit_end_.size()) {
     Rcpp::stop("`unit_start` and `unit_end` differ in length.");
@@ -118,7 +120,7 @@ PhaseModel::PhaseModel(const Rcpp::List& target)
   for (int k = 0; k < K_; k++) {
     obs_[k].reserve(n_obs_);
     for (int t = 0; t < n_obs_; t++) {
-      obs_[k].push_back(Observation(y[t], family_[k], n_trials[k]));
+      obs_[k].push_back(Observation(y[t], family_[k], n_trials[t]));
     }
   }
 

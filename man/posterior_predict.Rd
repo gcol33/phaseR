@@ -40,7 +40,9 @@ forward: the unit starts in the first phase, moves to the next phase
 with the transition probability its covariates imply at each later
 observation, and draws each outcome from the dynamics of its current
 phase (Gaussian, Poisson or binomial, random effects included; levels
-the fit has not seen get no effect). The observed outcomes are not used,
+the fit has not seen get no effect). For a \code{cbind(successes, failures)}
+response the simulated outcome is the proportion of successes out of the
+trials of the row (one trial where \code{newdata} lacks the response). The observed outcomes are not used,
 so changing a covariate in \code{newdata} changes both who transitions and
 the outcome in each phase.
 

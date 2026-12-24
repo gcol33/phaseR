@@ -12,8 +12,8 @@ posterior_target(stan_data)
 \value{
 List with \code{kind = "phase"}, \code{n_params}, \code{n_phases}, the outcome
 \code{y}, the 0-based observation range of each unit (\code{unit_start},
-\code{unit_end}), the outcome family code and number of trials of each phase,
-the 0-based offset of the log residual SDs (\code{sigma_offset}), the linear
+\code{unit_end}), the binomial trials of each observation (\code{n_trials}), the
+outcome family code of each phase, the 0-based offset of the log residual SDs (\code{sigma_offset}), the linear
 predictors (\code{transitions}, \code{dynamics}; each a list with design matrix
 \code{X}, 0-based coefficient \code{offset} and random-effect terms \code{re}) and the
 prior of each parameter class (\code{prior}, from \code{\link[=prior_to_cpp]{prior_to_cpp()}})

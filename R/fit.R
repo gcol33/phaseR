@@ -103,7 +103,8 @@ resolve_seed <- function(seed) {
 #' linear predictor per consecutive pair of phases (from the `transition()`
 #' between them, intercept-only if there is none) and one dynamics linear
 #' predictor per phase (from its `dynamics()`, an intercept-only Gaussian
-#' model of the response if there is none). Each may contain random-effect
+#' model of the response if there is none). The outcome is the shared
+#' response of the dynamics, from [model_response()]. Each may contain random-effect
 #' terms, and each phase has its own outcome family.
 #'
 #' The parameter vector holds the transition coefficients, the dynamics
@@ -113,12 +114,16 @@ resolve_seed <- function(seed) {
 #' @param model A `phase_model`
 #' @param data Data frame
 #' @param prior Prior specification from [prior()]
-#' @return List with the outcome, the unit ranges, the design matrices
+#' @param require_response If `FALSE`, data without the response get a
+#'   placeholder outcome (see [model_response()])
+#' @return List with the outcome `y`, the trials per observation `n_trials`,
+#'   `has_response`, the unit ranges, the design matrices
 #'   (`X_trans_list`, `X_dyn_list`), the random-effect structures
 #'   (`re_trans`, `re_dyn`, from [build_multi_re()]), the family code of each
 #'   phase, the parameter count and names, and the prior in C++ form
 #' @keywords internal
-prepare_stan_data <- function(model, data, prior = NULL) {
+prepare_stan_data <- function(model, data, prior = NULL,
+                              require_response = TRUE) {
 
   if (is.null(prior)) prior <- prior()
   prior_cpp <- prior_to_cpp(prior)
@@ -138,7 +143,8 @@ prepare_stan_data <- function(model, data, prior = NULL) {
 
   K <- model$phases$n_phases
   phase_names <- model$phases$names
-  response_var <- model$dynamics[[1]]$response
+  response <- model_response(model, data, required = require_response)
+  if (response$has_response) validate_response_family(model, response)
 
   for (tr in model$transitions) {
     if (match(tr$to, phase_names) != match(tr$from, phase_names) + 1L) {
@@ -158,8 +164,7 @@ prepare_stan_data <- function(model, data, prior = NULL) {
     for (d in model$dynamics) {
       if (d$phase == p) return(list(formula = d$formula, family = d$family))
     }
-    list(formula = stats::as.formula(paste(response_var, "~ 1")),
-         family = stats::gaussian())
+    list(formula = ~ 1, family = stats::gaussian())
   })
 
   trans_parsed <- lapply(trans_formula, parse_formula_re)
@@ -220,7 +225,9 @@ prepare_stan_data <- function(model, data, prior = NULL) {
   list(
     id = as.integer(factor(data$id)),
     time = data$time,
-    y = data[[response_var]],
+    y = response$y,
+    n_trials = response$n_trials,
+    has_response = response$has_response,
     n_units = n_units,
     unit_start = unit_start,
     unit_end = unit_end,

@@ -16,13 +16,15 @@ the outcome is needed only for the outcome-conditional summaries}
 }
 \value{
 List of arrays indexed \verb{[draw, row of newdata, phase]}: \code{mean}
-(the outcome mean of each phase, on the response scale), \code{marginal}
+(the outcome mean of each phase, on the response scale: for the
+binomial family the probability of success), \code{marginal}
 (the phase probability given the covariates), \code{predictive} (given the
 unit's earlier outcomes), \code{filtered} (given the unit's outcomes up to
 and including the row) and \code{move} (the probability of moving from each
 phase to the next at the row), plus \code{sigma} (\verb{[draw, phase]}, the
-residual SDs), \code{family} (the family code of each phase) and
-\code{has_response}
+residual SDs), \code{family} (the family code of each phase), \code{n_trials}
+(the binomial trials of each row; one where \code{newdata} lacks the
+response) and \code{has_response}
 }
 \description{
 Evaluates the shared C++ model at every draw on the rows of \code{newdata}.

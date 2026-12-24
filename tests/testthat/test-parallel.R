@@ -2,9 +2,9 @@
 # under test to be the installed one.
 skip_if_not_installed_build <- function() {
   skip_on_cran()
-  dev_loaded <- "pkgload" %in% loadedNamespaces() &&
-    pkgload::is_dev_package("phaseR")
-  skip_if(dev_loaded, "phaseR is loaded from source, not installed")
+  # Only an installed package has a Meta directory
+  installed <- dir.exists(file.path(getNamespaceInfo("phaseR", "path"), "Meta"))
+  skip_if_not(installed, "phaseR is loaded from source, not installed")
 }
 
 test_that("parallel_lapply returns the results of lapply in order", {

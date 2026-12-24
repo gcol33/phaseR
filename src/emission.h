@@ -11,21 +11,22 @@ enum Family { kGaussian = 0, kPoisson = 1, kBinomial = 2 };
 
 // One observation of a phase's outcome: its value and, for the binomial
 // family, the number of trials (the outcome is the proportion of successes).
-// The parts of the log density that do not depend on the parameters are
-// computed once.
+// Counts are held as doubles, which are exact beyond the range of int. The
+// parts of the log density that do not depend on the parameters are computed
+// once.
 struct Observation {
   double y;
-  int count;           // Poisson count, or binomial successes
-  int n_trials;
+  double count;        // Poisson count, or binomial successes
+  double n_trials;
   double log_const;    // -log(y!) (Poisson) or log(choose(n, k)) (binomial)
 
-  Observation(double y_, int family, int n_trials_)
-    : y(y_), count(0), n_trials(n_trials_), log_const(0.0) {
+  Observation(double y_, int family, double n_trials_)
+    : y(y_), count(0.0), n_trials(n_trials_), log_const(0.0) {
     if (family == kPoisson) {
-      count = static_cast<int>(y);
+      count = y;
       log_const = -std::lgamma(count + 1.0);
     } else if (family == kBinomial) {
-      count = static_cast<int>(y * n_trials + 0.5);
+      count = std::floor(y * n_trials + 0.5);
       log_const = std::lgamma(n_trials + 1.0) - std::lgamma(count + 1.0) -
                   std::lgamma(n_trials - count + 1.0);
     }

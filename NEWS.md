@@ -8,7 +8,9 @@
   successes.
 
 * A Poisson response that is not a non-negative whole number is refused;
-  it was truncated to a whole number without a message.
+  it was truncated to a whole number without a message. Counts and trials
+  above 2^31 - 1 enter the Poisson and binomial likelihoods as they are;
+  they overflowed.
 
 * The phases of a model share one response. A model whose `dynamics()`
   name different responses is refused; it was fitted to the response of

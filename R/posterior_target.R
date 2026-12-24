@@ -71,7 +71,7 @@ posterior_target <- function(stan_data) {
     unit_start = as.integer(stan_data$unit_start),
     unit_end = as.integer(stan_data$unit_end),
     family = as.integer(family),
-    n_trials = as.integer(stan_data$n_trials),
+    n_trials = as.numeric(stan_data$n_trials),
     sigma_offset = sigma_offset,
     transitions = predictors[seq_len(k - 1L)],
     dynamics = predictors[k - 1L + seq_len(k)],

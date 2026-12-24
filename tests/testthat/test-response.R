@@ -174,3 +174,25 @@ test_that("the default output of sim_phaseR_binomial() can be fitted", {
                     c(0, 1)))
   expect_equal(nrow(predict(fit, newdata = new)), nrow(dat))
 })
+
+test_that("counts beyond the integer range enter the likelihood whole", {
+  dat <- reference_data()
+  first <- !duplicated(dat$id)
+  dat$large <- 3e9 + 1e4 * dat$time
+  draws <- rbind(c(-1, 0.5, log(3e9), log(3e9), 0, 0, 0))
+  fit <- list(model = count_model(large ~ 1, large ~ x), data = dat,
+              draws = draws)
+  expect_equal(compute_pointwise_ll(fit)[1, first],
+               dpois(dat$large[first], 3e9, log = TRUE), tolerance = 1e-5)
+
+  draws[3:4] <- 0
+  dat$successes <- dat$large
+  dat$failures <- 3e9
+  fit <- list(model = count_model(cbind(successes, failures) ~ 1,
+                                  cbind(successes, failures) ~ x,
+                                  family = binomial()),
+              data = dat, draws = draws)
+  expect_equal(compute_pointwise_ll(fit)[1, first],
+               dbinom(dat$successes[first], dat$successes[first] + 3e9, 0.5,
+                      log = TRUE), tolerance = 1e-5)
+})

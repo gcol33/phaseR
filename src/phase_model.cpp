@@ -93,8 +93,8 @@ PhaseModel::PhaseModel(const Rcpp::List& target)
     prior_(Rcpp::as<Rcpp::List>(target["prior"])),
     max_unit_size_(0) {
   const std::vector<double> y = Rcpp::as<std::vector<double> >(target["y"]);
-  const std::vector<int> n_trials =
-    Rcpp::as<std::vector<int> >(target["n_trials"]);
+  const std::vector<double> n_trials =
+    Rcpp::as<std::vector<double> >(target["n_trials"]);
   n_obs_ = static_cast<int>(y.size());
 
   if (K_ < 2) Rcpp::stop("A phase model needs at least two phases.");

@@ -8,7 +8,9 @@
 #' @param backend Estimation backend: "hmc" (default), the No-U-Turn sampler
 #'   with step-size and diagonal-metric adaptation during warmup, or
 #'   "laplace", a Gaussian approximation at the posterior mode
-#' @param cores Number of cores for parallel chains (default 1)
+#' @param cores Number of chains run at the same time (default 1). The draws
+#'   do not depend on it. On Windows the chains run in separate R sessions,
+#'   which load the installed package.
 #' @param prior Prior specification from `prior()` (default: weakly
 #'   informative); both backends evaluate it for every model family
 #' @param seed Integer seed. Two fits with the same `seed`, data and settings

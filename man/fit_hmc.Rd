@@ -45,6 +45,8 @@ Raw fit object
 }
 \description{
 Runs the No-U-Turn sampler on the log posterior of the model, one chain
-after another or in parallel.
+after another or, with \code{cores > 1}, several at a time through
+\code{\link[=parallel_lapply]{parallel_lapply()}}. A chain's draws depend on \code{seed} and its index only,
+so they are the same however the chains are run.
 }
 \keyword{internal}

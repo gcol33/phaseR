@@ -1,5 +1,10 @@
 # phaseR (development version)
 
+* `fit_phaseR(cores = )` runs chains in parallel on Windows, where it
+  stopped with "'mc.cores' > 1 is not supported on Windows": the chains run
+  on a socket cluster there and in forked processes elsewhere. The draws are
+  those of chains run one after another.
+
 * The Laplace backend is faster for models with random effects: on 80
   units with 12 sites it takes 0.37 s instead of 1.61 s for site
   intercepts in both phases and 0.45 s instead of 4.23 s for a correlated

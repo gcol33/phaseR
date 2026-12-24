@@ -32,7 +32,9 @@ fit_phaseR(
 with step-size and diagonal-metric adaptation during warmup, or
 "laplace", a Gaussian approximation at the posterior mode}
 
-\item{cores}{Number of cores for parallel chains (default 1)}
+\item{cores}{Number of chains run at the same time (default 1). The draws
+do not depend on it. On Windows the chains run in separate R sessions,
+which load the installed package.}
 
 \item{prior}{Prior specification from \code{prior()} (default: weakly
 informative); both backends evaluate it for every model family}
